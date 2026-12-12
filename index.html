@@ -1035,6 +1035,11 @@
         </div>
 
         <div class="topbar-controls">
+          <button id="syncStatusBtn" class="btn" type="button" title="Aile senkronizasyonu">
+            <span id="syncDot" style="width:8px;height:8px;border-radius:99px;background:var(--text-faint);display:inline-block"></span>
+            <span id="syncStatusText" class="btn-label-hide-sm">Eşitle</span>
+          </button>
+
           <button id="openParseBtn" class="btn btn-primary" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
             <span>Mesaj Yapıştır</span>
@@ -1049,7 +1054,7 @@
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           </button>
 
-          <button id="openSettingsBtn" class="btn btn-icon" type="button" title="Öğrenciler, yedekleme ve ayarlar">
+          <button id="openSettingsBtn" class="btn btn-icon" type="button" title="Öğrenciler, aile senkronizasyonu ve ayarlar">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
         </div>
@@ -1199,20 +1204,71 @@
     </div>
   </div>
 
-  <!-- Modal 3: Settings, Students & Backup -->
+  <!-- Modal 3: Settings, Family Sync, Students & Backup -->
   <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
     <div class="modal modal-sm">
       <div class="modal-header">
-        <h2 class="modal-title" id="settingsModalTitle">Öğrenciler & Ayarlar</h2>
+        <h2 class="modal-title" id="settingsModalTitle">Aile Senkronizasyonu & Ayarlar</h2>
         <button class="icon-btn" data-close="settingsModal" type="button" aria-label="Kapat">✕</button>
       </div>
       <div class="modal-body">
+        <!-- Family Sync Card -->
+        <div style="background:var(--surface-subtle);border:1px solid var(--border);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <div style="font-weight:700;font-size:14.5px">👨‍👩‍👧‍👦 Aile Senkronizasyonu (2 Telefon)</div>
+            <span id="syncPanelBadge" class="tag">Bağlı Değil</span>
+          </div>
+          <div id="syncPanelInfo" style="font-size:12.5px;color:var(--text-muted)">
+            İki telefondan ortak ödev girip takip etmek için gizli GitHub deponuza tek seferlik erişim anahtarı ile bağlanın. Veriler yalnızca kendi gizli deponuzda saklanır.
+          </div>
+
+          <div class="field">
+            <label for="syncRepoInput">Gizli Veri Deposu</label>
+            <input id="syncRepoInput" class="input" type="text" placeholder="Tulpar75/odev-takip-veriler" />
+          </div>
+          <div class="field">
+            <label for="syncTokenInput">Erişim Anahtarı (GitHub Fine-grained Token)</label>
+            <input id="syncTokenInput" class="input" type="password" autocomplete="off" placeholder="github_pat_..." />
+          </div>
+          <div class="field">
+            <label for="syncDeviceLabelInput">Bu Telefonun Etiketi (isteğe bağlı)</label>
+            <input id="syncDeviceLabelInput" class="input" type="text" placeholder="Örn: Baba veya Anne" />
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button id="saveSyncBtn" class="btn btn-primary btn-sm" type="button">Bağlan ve Eşitle</button>
+            <button id="syncNowBtn" class="btn btn-soft btn-sm" type="button" style="display:none">Şimdi Eşitle</button>
+            <button id="copySetupCodeBtn" class="btn btn-sm" type="button" style="display:none">Eşin Telefonu İçin Kod Kopyala</button>
+            <button id="disconnectSyncBtn" class="btn btn-danger-soft btn-sm" type="button" style="display:none">Bağlantıyı Kes</button>
+          </div>
+
+          <details style="font-size:12.5px;color:var(--text-muted);border-top:1px solid var(--border);padding-top:8px">
+            <summary style="cursor:pointer;font-weight:700;color:var(--text)">Eşin telefonunda hızlı kurulum (Kurulum Kodu Yapıştır)</summary>
+            <div style="display:flex;gap:6px;margin-top:8px">
+              <input id="setupCodeInput" class="input" type="password" placeholder="OTSYNC:... kodunu yapıştırın" style="flex:1;min-width:0;font-size:13px" />
+              <button id="applySetupCodeBtn" class="btn btn-primary btn-sm" type="button">Kur</button>
+            </div>
+          </details>
+
+          <details style="font-size:12.5px;color:var(--text-muted)">
+            <summary style="cursor:pointer;font-weight:600;color:var(--primary)">GitHub erişim anahtarı nasıl alınır? (30 sn)</summary>
+            <ol style="margin:6px 0 0;padding-left:18px;line-height:1.55">
+              <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:var(--primary);font-weight:600">GitHub Token Oluşturma</a> sayfasını açın.</li>
+              <li><strong>Repository access</strong> kısmından <em>Only select repositories</em> → <code>odev-takip-veriler</code> seçin.</li>
+              <li><strong>Repository permissions → Contents</strong> iznini <em>Read and write</em> yapın.</li>
+              <li><strong>Generate token</strong> deyip kodu yukarıdaki kutuya yapıştırın.</li>
+            </ol>
+          </details>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:2px 0" />
+
         <div>
           <div class="section-title" style="margin-bottom:8px">Öğrenci Profilleri</div>
           <div id="studentsManagerList" style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px"></div>
           <form id="addStudentForm" style="display:flex;gap:6px;flex-wrap:wrap">
-            <input id="newStudentName" class="input" type="text" placeholder="Öğrenci adı (örn. Ali)" style="flex:1.4;min-width:130px" required />
-            <input id="newStudentGrade" class="input" type="text" placeholder="Sınıf (örn. 8. Sınıf)" style="flex:1;min-width:100px" />
+            <input id="newStudentName" class="input" type="text" placeholder="Öğrenci adı" style="flex:1.4;min-width:130px" required />
+            <input id="newStudentGrade" class="input" type="text" placeholder="Sınıf (örn. 5. Sınıf)" style="flex:1;min-width:100px" />
             <button class="btn btn-primary" type="submit">Ekle</button>
           </form>
         </div>
@@ -1230,8 +1286,8 @@
         <hr style="border:none;border-top:1px solid var(--border);margin:2px 0" />
 
         <div>
-          <div style="font-weight:700;font-size:14px;margin-bottom:4px">Yedekleme ve Cihazlar Arası Aktarım</div>
-          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px">Veriler bu cihazın tarayıcısında saklanır. Telefon ve bilgisayar arasında aktarmak için JSON yedek alıp diğer cihazda yükleyebilirsiniz.</div>
+          <div style="font-weight:700;font-size:14px;margin-bottom:4px">Manuel Yedekleme (.json)</div>
+          <div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px">İsterseniz tüm kayıtların yerel kopyasını indirip geri yükleyebilirsiniz.</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button id="exportJsonBtn" class="btn btn-soft" type="button">Yedek İndir (.json)</button>
             <label class="btn" style="cursor:pointer">
@@ -1246,7 +1302,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div>
             <div style="font-weight:700;font-size:14px;color:var(--danger)">Tüm Verileri Sıfırla</div>
-            <div style="font-size:12.5px;color:var(--text-muted)">Örnek kayıtları temizleyip sıfırdan başlayın</div>
+            <div style="font-size:12.5px;color:var(--text-muted)">Tüm kayıtları temizleyip sıfırdan başlayın</div>
           </div>
           <button id="clearAllDataBtn" class="btn btn-danger-soft btn-sm" type="button">Temizle</button>
         </div>
@@ -1646,19 +1702,103 @@
         };
       }
 
+      const SYNC_KEY = 'odev_takip_sync_cfg_v1';
+      const DEFAULT_SYNC_REPO = 'Tulpar75/odev-takip-veriler';
+      const DEFAULT_SYNC_BRANCH = 'main';
+      const DEFAULT_SYNC_PATH = 'data.json';
+
+      function nowISO() {
+        return new Date().toISOString();
+      }
+
+      function toBase64UTF8(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+        return btoa(binary);
+      }
+
+      function fromBase64UTF8(b64) {
+        const clean = String(b64 || '').replace(/\s+/g, '');
+        const binary = atob(clean);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        return new TextDecoder().decode(bytes);
+      }
+
+      function loadSyncConfig() {
+        try {
+          const raw = localStorage.getItem(SYNC_KEY);
+          if (!raw) {
+            return { repo: DEFAULT_SYNC_REPO, branch: DEFAULT_SYNC_BRANCH, path: DEFAULT_SYNC_PATH, token: '', deviceLabel: '' };
+          }
+          const c = JSON.parse(raw);
+          return {
+            repo: (c.repo || DEFAULT_SYNC_REPO).trim(),
+            branch: (c.branch || DEFAULT_SYNC_BRANCH).trim(),
+            path: (c.path || DEFAULT_SYNC_PATH).trim(),
+            token: (c.token || '').trim(),
+            deviceLabel: (c.deviceLabel || '').trim()
+          };
+        } catch (e) {
+          return { repo: DEFAULT_SYNC_REPO, branch: DEFAULT_SYNC_BRANCH, path: DEFAULT_SYNC_PATH, token: '', deviceLabel: '' };
+        }
+      }
+
+      function saveSyncConfig(cfg) {
+        syncCfg = {
+          repo: (cfg.repo || DEFAULT_SYNC_REPO).trim(),
+          branch: (cfg.branch || DEFAULT_SYNC_BRANCH).trim(),
+          path: (cfg.path || DEFAULT_SYNC_PATH).trim(),
+          token: (cfg.token || '').trim(),
+          deviceLabel: (cfg.deviceLabel || '').trim()
+        };
+        try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (e) {}
+      }
+
+      let syncCfg = loadSyncConfig();
+      const syncRuntime = {
+        status: syncCfg.token ? 'idle' : 'disconnected', // 'disconnected' | 'idle' | 'syncing' | 'synced' | 'offline' | 'error'
+        lastSyncAt: null,
+        lastError: '',
+        inFlight: false,
+        pendingPush: false,
+        debounceTimer: null
+      };
+
       function createInitialData() {
+        const ts = '2026-01-01T00:00:00.000Z';
         return {
-          students: DEFAULT_STUDENTS.map(s => ({ ...s })),
+          version: 2,
+          students: DEFAULT_STUDENTS.map(s => ({ ...s, updatedAt: ts })),
           activeStudentId: DEFAULT_STUDENTS[0].id,
           lessons: [],
           homeworks: [],
-          alerts: []
+          alerts: [],
+          deletedIds: {},
+          updatedAt: ts
         };
+      }
+
+      function normalizeStateShape(data) {
+        const fallbackTs = data.updatedAt || nowISO();
+        data.version = 2;
+        data.students = Array.isArray(data.students) && data.students.length
+          ? data.students.map(s => ({ ...s, updatedAt: s.updatedAt || fallbackTs }))
+          : DEFAULT_STUDENTS.map(s => ({ ...s, updatedAt: '2026-01-01T00:00:00.000Z' }));
+        data.lessons = (data.lessons || []).map(l => ({ ...l, updatedAt: l.updatedAt || l.createdAt || fallbackTs }));
+        data.homeworks = (data.homeworks || []).map(h => ({ ...h, updatedAt: h.updatedAt || h.createdAt || fallbackTs }));
+        data.alerts = (data.alerts || []).map(a => ({ ...a, updatedAt: a.updatedAt || fallbackTs }));
+        data.deletedIds = (data.deletedIds && typeof data.deletedIds === 'object') ? data.deletedIds : {};
+        data.updatedAt = fallbackTs;
+        if (!data.students.some(s => s.id === data.activeStudentId)) {
+          data.activeStudentId = data.students[0].id;
+        }
+        return data;
       }
 
       function loadState() {
         try {
-          // Eski örnek verileri içeren önceki sürüm depolamasını temizle
           localStorage.removeItem(LEGACY_STORAGE_KEY);
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return createInitialData();
@@ -1666,23 +1806,317 @@
           if (!data || !Array.isArray(data.students) || data.students.length === 0) {
             return createInitialData();
           }
-          data.lessons = data.lessons || [];
-          data.homeworks = data.homeworks || [];
-          data.alerts = data.alerts || [];
-          if (!data.students.some(s => s.id === data.activeStudentId)) {
-            data.activeStudentId = data.students[0].id;
-          }
-          return data;
+          return normalizeStateShape(data);
         } catch (e) {
           return createInitialData();
         }
       }
 
-      function saveState() {
+      function markDeleted(id) {
+        if (!id) return;
+        state.deletedIds = state.deletedIds || {};
+        state.deletedIds[id] = nowISO();
+      }
+
+      function pruneOldDeleted(deletedMap) {
+        const out = {};
+        const cutoff = Date.now() - 90 * 86400000;
+        for (const [k, ts] of Object.entries(deletedMap || {})) {
+          const t = Date.parse(ts);
+          if (!isNaN(t) && t >= cutoff) out[k] = ts;
+        }
+        return out;
+      }
+
+      function mergeCollections(localArr, remoteArr, deletedMap) {
+        const byId = new Map();
+        const ingest = (arr) => {
+          for (const item of (arr || [])) {
+            if (!item || !item.id) continue;
+            const ts = item.updatedAt || item.createdAt || '2026-01-01T00:00:00.000Z';
+            const delTs = deletedMap[item.id];
+            if (delTs && delTs >= ts) continue;
+            const existing = byId.get(item.id);
+            if (!existing || ts > (existing.updatedAt || existing.createdAt || '')) {
+              byId.set(item.id, { ...item, updatedAt: ts });
+            }
+          }
+        };
+        ingest(remoteArr);
+        ingest(localArr);
+        return Array.from(byId.values());
+      }
+
+      function mergeCloudData(localData, remoteData) {
+        const local = normalizeStateShape({ ...localData });
+        const remote = normalizeStateShape({ ...remoteData });
+
+        const mergedDeleted = {};
+        for (const src of [remote.deletedIds, local.deletedIds]) {
+          for (const [id, ts] of Object.entries(src || {})) {
+            if (!mergedDeleted[id] || ts > mergedDeleted[id]) {
+              mergedDeleted[id] = ts;
+            }
+          }
+        }
+        const prunedDeleted = pruneOldDeleted(mergedDeleted);
+
+        let students = mergeCollections(local.students, remote.students, prunedDeleted);
+        if (students.length === 0) {
+          students = DEFAULT_STUDENTS.map(s => ({ ...s, updatedAt: nowISO() }));
+        }
+        // Keep canonical order of default students (Y, M, Z) first
+        const defaultOrder = { stu_y: 0, stu_m: 1, stu_z: 2 };
+        students.sort((a, b) => {
+          const oa = a.id in defaultOrder ? defaultOrder[a.id] : 99;
+          const ob = b.id in defaultOrder ? defaultOrder[b.id] : 99;
+          return oa - ob;
+        });
+
+        const lessons = mergeCollections(local.lessons, remote.lessons, prunedDeleted)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+        const homeworks = mergeCollections(local.homeworks, remote.homeworks, prunedDeleted);
+        const alerts = mergeCollections(local.alerts, remote.alerts, prunedDeleted)
+          .sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+
+        const activeId = students.some(s => s.id === local.activeStudentId)
+          ? local.activeStudentId
+          : students[0].id;
+
+        return {
+          version: 2,
+          students,
+          activeStudentId: activeId,
+          lessons,
+          homeworks,
+          alerts,
+          deletedIds: prunedDeleted,
+          updatedAt: local.updatedAt > remote.updatedAt ? local.updatedAt : remote.updatedAt
+        };
+      }
+
+      function serializeForCloud(data) {
+        return JSON.stringify({
+          version: 2,
+          students: data.students,
+          lessons: data.lessons,
+          homeworks: data.homeworks,
+          alerts: data.alerts,
+          deletedIds: data.deletedIds || {},
+          updatedAt: data.updatedAt
+        }, null, 2) + '\n';
+      }
+
+      function saveState(shouldPush) {
+        if (shouldPush !== false) {
+          state.updatedAt = nowISO();
+        }
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (e) {
           showToast('Veri kaydedilirken depolama hatası oluştu.');
+        }
+        if (shouldPush !== false && syncCfg.token) {
+          scheduleSyncPush();
+        }
+      }
+
+      function scheduleSyncPush() {
+        syncRuntime.pendingPush = true;
+        clearTimeout(syncRuntime.debounceTimer);
+        syncRuntime.debounceTimer = setTimeout(() => {
+          syncWithCloud({ push: true, silent: true });
+        }, 700);
+      }
+
+      function renderSyncStatus() {
+        const dot = document.getElementById('syncDot');
+        const txt = document.getElementById('syncStatusText');
+        const btn = document.getElementById('syncStatusBtn');
+        if (!dot || !txt || !btn) return;
+
+        const st = syncRuntime.status;
+        if (!syncCfg.token || st === 'disconnected') {
+          dot.style.background = 'var(--text-faint)';
+          txt.textContent = 'Eşitle';
+          btn.title = 'Aile senkronizasyonunu bağla';
+        } else if (st === 'syncing') {
+          dot.style.background = 'var(--warning)';
+          txt.textContent = 'Eşitleniyor';
+          btn.title = 'Bulutla eşitleniyor...';
+        } else if (st === 'synced') {
+          dot.style.background = 'var(--success)';
+          txt.textContent = 'Eşit';
+          const hm = syncRuntime.lastSyncAt ? new Date(syncRuntime.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '';
+          btn.title = `Eşitlendi (${hm}) — yenilemek için tıklayın`;
+        } else if (st === 'offline') {
+          dot.style.background = 'var(--warning)';
+          txt.textContent = 'Çevrimdışı';
+          btn.title = 'İnternet gelince otomatik eşitlenecek';
+        } else if (st === 'error') {
+          dot.style.background = 'var(--danger)';
+          txt.textContent = 'Hata';
+          btn.title = syncRuntime.lastError || 'Senkronizasyon hatası';
+        } else {
+          dot.style.background = 'var(--primary)';
+          txt.textContent = 'Eşitle';
+          btn.title = 'Bulutla eşitlemek için tıklayın';
+        }
+      }
+
+      function renderSyncPanel() {
+        const repoEl = document.getElementById('syncRepoInput');
+        const tokenEl = document.getElementById('syncTokenInput');
+        const labelEl = document.getElementById('syncDeviceLabelInput');
+        const badge = document.getElementById('syncPanelBadge');
+        const info = document.getElementById('syncPanelInfo');
+        const nowBtn = document.getElementById('syncNowBtn');
+        const codeBtn = document.getElementById('copySetupCodeBtn');
+        const discBtn = document.getElementById('disconnectSyncBtn');
+        if (!repoEl) return;
+
+        repoEl.value = syncCfg.repo || DEFAULT_SYNC_REPO;
+        tokenEl.value = syncCfg.token || '';
+        labelEl.value = syncCfg.deviceLabel || '';
+
+        const connected = Boolean(syncCfg.token);
+        nowBtn.style.display = connected ? '' : 'none';
+        codeBtn.style.display = connected ? '' : 'none';
+        discBtn.style.display = connected ? '' : 'none';
+
+        if (!connected) {
+          badge.textContent = 'Bağlı Değil';
+          badge.style.background = 'var(--surface-subtle)';
+          badge.style.color = 'var(--text-muted)';
+          info.textContent = 'İki telefondan ortak ödev girip takip etmek için gizli GitHub deponuza tek seferlik erişim anahtarı ile bağlanın. Veriler yalnızca kendi gizli deponuzda saklanır.';
+        } else if (syncRuntime.status === 'error') {
+          badge.textContent = 'Bağlantı Hatası';
+          badge.style.background = 'var(--danger-soft)';
+          badge.style.color = 'var(--danger)';
+          info.textContent = syncRuntime.lastError || 'Erişim anahtarını veya depo adını kontrol edin.';
+        } else {
+          badge.textContent = syncRuntime.status === 'syncing' ? 'Eşitleniyor...' : 'Bağlı';
+          badge.style.background = 'var(--success-soft)';
+          badge.style.color = 'var(--success)';
+          const hm = syncRuntime.lastSyncAt ? new Date(syncRuntime.lastSyncAt).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : 'Henüz yapılmadı';
+          info.textContent = `Depo: ${syncCfg.repo} · Son eşitleme: ${hm}. Değişiklikler iki telefon arasında otomatik birleştirilir.`;
+        }
+      }
+
+      async function syncWithCloud(opts) {
+        const { push = false, silent = false } = opts || {};
+        if (!syncCfg.token || !syncCfg.repo) {
+          syncRuntime.status = 'disconnected';
+          renderSyncStatus();
+          return false;
+        }
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          syncRuntime.status = 'offline';
+          renderSyncStatus();
+          if (!silent) showToast('Çevrimdışısınız — internet gelince eşitlenecek.');
+          return false;
+        }
+        if (syncRuntime.inFlight) {
+          if (push) syncRuntime.pendingPush = true;
+          return false;
+        }
+
+        syncRuntime.inFlight = true;
+        syncRuntime.status = 'syncing';
+        syncRuntime.lastError = '';
+        renderSyncStatus();
+        renderSyncPanel();
+
+        const apiUrl = `https://api.github.com/repos/${syncCfg.repo}/contents/${syncCfg.path}`;
+        const headers = {
+          'Authorization': `Bearer ${syncCfg.token}`,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        };
+
+        try {
+          for (let attempt = 0; attempt < 3; attempt++) {
+            const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(syncCfg.branch)}&_t=${Date.now()}`, {
+              method: 'GET',
+              headers,
+              cache: 'no-store'
+            });
+
+            let remoteSha = null;
+            let remotePayloadStr = '';
+            let merged = state;
+
+            if (getRes.status === 200) {
+              const meta = await getRes.json();
+              remoteSha = meta.sha;
+              remotePayloadStr = fromBase64UTF8(meta.content || '');
+              try {
+                const remoteObj = JSON.parse(remotePayloadStr);
+                merged = mergeCloudData(state, remoteObj);
+              } catch (parseErr) {
+                merged = normalizeStateShape({ ...state });
+              }
+            } else if (getRes.status === 404) {
+              remoteSha = null;
+              merged = normalizeStateShape({ ...state });
+            } else if (getRes.status === 401 || getRes.status === 403) {
+              throw new Error('Erişim anahtarı geçersiz veya odev-takip-veriler (Contents: Read & Write) yetkisi eksik.');
+            } else {
+              throw new Error(`GitHub bağlantı hatası (HTTP ${getRes.status})`);
+            }
+
+            state = merged;
+            saveState(false);
+
+            const nextPayloadStr = serializeForCloud(state);
+            const changedFromRemote = !remoteSha || nextPayloadStr.trim() !== remotePayloadStr.trim();
+
+            if (changedFromRemote && (push || syncRuntime.pendingPush || !remoteSha || state.homeworks.length || state.lessons.length || state.alerts.length)) {
+              const who = syncCfg.deviceLabel ? ` (${syncCfg.deviceLabel})` : '';
+              const putBody = {
+                message: `Sync Ödev Takip${who}`,
+                branch: syncCfg.branch,
+                content: toBase64UTF8(nextPayloadStr)
+              };
+              if (remoteSha) putBody.sha = remoteSha;
+
+              const putRes = await fetch(apiUrl, {
+                method: 'PUT',
+                headers: { ...headers, 'Content-Type': 'application/json' },
+                body: JSON.stringify(putBody)
+              });
+
+              if (putRes.status === 409 || putRes.status === 422) {
+                // Concurrent update from the other phone — retry & re-merge
+                continue;
+              }
+              if (putRes.status === 401 || putRes.status === 403) {
+                throw new Error('Yazma izni reddedildi. Token için Contents: Read and write iznini kontrol edin.');
+              }
+              if (!putRes.ok) {
+                throw new Error(`Kaydetme hatası (HTTP ${putRes.status})`);
+              }
+            }
+
+            syncRuntime.pendingPush = false;
+            syncRuntime.status = 'synced';
+            syncRuntime.lastSyncAt = nowISO();
+            syncRuntime.inFlight = false;
+            render();
+            renderSyncStatus();
+            renderSyncPanel();
+            if (!silent) showToast('Aile verileri eşitlendi!');
+            return true;
+          }
+          throw new Error('Eşzamanlı güncelleme çakışması — lütfen tekrar deneyin.');
+        } catch (err) {
+          syncRuntime.inFlight = false;
+          syncRuntime.status = (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'offline' : 'error';
+          syncRuntime.lastError = err && err.message ? err.message : 'Senkronizasyon hatası';
+          renderSyncStatus();
+          renderSyncPanel();
+          if (!silent) showToast(syncRuntime.lastError);
+          return false;
         }
       }
 
@@ -1752,7 +2186,7 @@
         ui.resourceFilter = 'all';
         ui.lessonSubjectFilter = 'all';
         ui.search = '';
-        saveState();
+        saveState(false);
         render();
       }
       function matchStudentFromGrade(gradeText) {
@@ -2505,6 +2939,7 @@
         const checkNote = (document.getElementById('draftCheckNote')?.value || '').trim();
 
         const lessonId = uid('les');
+        const tsNow = nowISO();
 
         state.lessons.unshift({
           id: lessonId,
@@ -2516,7 +2951,8 @@
           description,
           checkNote,
           rawText: p.rawText,
-          createdAt: new Date().toISOString()
+          createdAt: tsNow,
+          updatedAt: tsNow
         });
 
         let addedHw = 0;
@@ -2533,7 +2969,8 @@
             dueDate: h.dueDate || todayISO(),
             status: 'todo',
             note: '',
-            createdAt: new Date().toISOString()
+            createdAt: tsNow,
+            updatedAt: tsNow
           });
           addedHw++;
         }
@@ -2549,7 +2986,8 @@
             date: lessonDate,
             text: a.text,
             category: a.category,
-            resolved: false
+            resolved: false,
+            updatedAt: tsNow
           });
           addedAlerts++;
         }
@@ -2644,6 +3082,7 @@
       }
 
       function openSettingsModal() {
+        renderSyncPanel();
         renderStudentsManager();
         document.getElementById('settingsModal').classList.add('open');
       }
@@ -2702,7 +3141,7 @@
         ta.value = text;
         document.body.appendChild(ta);
         ta.select();
-        try { document.execCommand('copy'); showToast('Özet panoya kopyalandı!'); } catch (e) {}
+        try { document.execCommand('copy'); showToast('Panoya kopyalandı!'); } catch (e) {}
         document.body.removeChild(ta);
       }
 
@@ -2802,6 +3241,7 @@
           const hw = state.homeworks.find(h => h.id === id);
           if (hw) {
             hw.status = hw.status === 'done' ? 'todo' : 'done';
+            hw.updatedAt = nowISO();
             saveState();
             render();
           }
@@ -2809,6 +3249,7 @@
           const hw = state.homeworks.find(h => h.id === id);
           if (hw) {
             hw.status = hw.status === 'doing' ? 'todo' : 'doing';
+            hw.updatedAt = nowISO();
             saveState();
             render();
           }
@@ -2816,6 +3257,7 @@
           openHomeworkModal(id);
         } else if (action === 'delete-hw') {
           if (confirm('Bu ödevi silmek istiyor musunuz?')) {
+            markDeleted(id);
             state.homeworks = state.homeworks.filter(h => h.id !== id);
             saveState();
             render();
@@ -2827,11 +3269,13 @@
           const a = state.alerts.find(x => x.id === id);
           if (a) {
             a.resolved = !a.resolved;
+            a.updatedAt = nowISO();
             saveState();
             render();
             showToast(a.resolved ? 'Eksik telafi edildi olarak işaretlendi.' : 'Uyarı tekrar açıldı.');
           }
         } else if (action === 'delete-alert') {
+          markDeleted(id);
           state.alerts = state.alerts.filter(x => x.id !== id);
           saveState();
           render();
@@ -2851,6 +3295,7 @@
           render();
         } else if (action === 'delete-lesson') {
           if (confirm('Bu ders raporunu silmek istiyor musunuz? (Bağlı ödevler silinmez.)')) {
+            markDeleted(id);
             state.lessons = state.lessons.filter(l => l.id !== id);
             saveState();
             render();
@@ -2864,6 +3309,7 @@
             s.name = newName.trim();
             const newGrade = prompt('Sınıf (isteğe bağlı):', s.grade || '');
             if (newGrade !== null) s.grade = newGrade.trim();
+            s.updatedAt = nowISO();
             saveState();
             renderStudentsManager();
             render();
@@ -2872,6 +3318,10 @@
           const s = getStudentById(id);
           if (!s || state.students.length <= 1) return;
           if (confirm(`"${s.name}" profilini ve tüm ödev kayıtlarını silmek istiyor musunuz?`)) {
+            markDeleted(id);
+            state.lessons.filter(x => x.studentId === id).forEach(x => markDeleted(x.id));
+            state.homeworks.filter(x => x.studentId === id).forEach(x => markDeleted(x.id));
+            state.alerts.filter(x => x.studentId === id).forEach(x => markDeleted(x.id));
             state.students = state.students.filter(x => x.id !== id);
             state.lessons = state.lessons.filter(x => x.studentId !== id);
             state.homeworks = state.homeworks.filter(x => x.studentId !== id);
@@ -2920,11 +3370,89 @@
       });
 
       // Topbar & Modal Direct Buttons
+      document.getElementById('syncStatusBtn').addEventListener('click', () => {
+        if (!syncCfg.token) {
+          openSettingsModal();
+        } else {
+          syncWithCloud({ push: syncRuntime.pendingPush, silent: false });
+        }
+      });
       document.getElementById('openParseBtn').addEventListener('click', openParseModal);
       document.getElementById('openManualBtn').addEventListener('click', () => openHomeworkModal(null));
       document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
       document.getElementById('copySummaryBtn').addEventListener('click', copyWhatsAppSummary);
       document.getElementById('saveParsedBtn').addEventListener('click', saveDraftParse);
+
+      // Family Sync Controls
+      document.getElementById('saveSyncBtn').addEventListener('click', async () => {
+        const repo = document.getElementById('syncRepoInput').value.trim() || DEFAULT_SYNC_REPO;
+        const token = document.getElementById('syncTokenInput').value.trim();
+        const deviceLabel = document.getElementById('syncDeviceLabelInput').value.trim();
+        if (!token) {
+          showToast('Lütfen GitHub erişim anahtarını (token) girin.');
+          return;
+        }
+        saveSyncConfig({ repo, branch: DEFAULT_SYNC_BRANCH, path: DEFAULT_SYNC_PATH, token, deviceLabel });
+        await syncWithCloud({ push: true, silent: false });
+      });
+
+      document.getElementById('syncNowBtn').addEventListener('click', () => {
+        syncWithCloud({ push: true, silent: false });
+      });
+
+      document.getElementById('copySetupCodeBtn').addEventListener('click', () => {
+        if (!syncCfg.token) return;
+        const payload = JSON.stringify({
+          r: syncCfg.repo,
+          b: syncCfg.branch,
+          p: syncCfg.path,
+          t: syncCfg.token
+        });
+        const code = 'OTSYNC:' + toBase64UTF8(payload);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code)
+            .then(() => showToast('Kurulum kodu kopyalandı! Eşinize gönderip sonra mesajı silebilirsiniz.'))
+            .catch(() => fallbackCopy(code));
+        } else {
+          fallbackCopy(code);
+        }
+      });
+
+      document.getElementById('applySetupCodeBtn').addEventListener('click', async () => {
+        const raw = document.getElementById('setupCodeInput').value.trim();
+        if (!raw || !raw.startsWith('OTSYNC:')) {
+          showToast('Geçerli bir OTSYNC:... kurulum kodu yapıştırın.');
+          return;
+        }
+        try {
+          const decoded = JSON.parse(fromBase64UTF8(raw.slice(7)));
+          if (!decoded.t || !decoded.r) throw new Error('Eksik bilgi');
+          const label = document.getElementById('syncDeviceLabelInput').value.trim();
+          saveSyncConfig({
+            repo: decoded.r,
+            branch: decoded.b || DEFAULT_SYNC_BRANCH,
+            path: decoded.p || DEFAULT_SYNC_PATH,
+            token: decoded.t,
+            deviceLabel: label
+          });
+          document.getElementById('setupCodeInput').value = '';
+          renderSyncPanel();
+          await syncWithCloud({ push: false, silent: false });
+        } catch (err) {
+          showToast('Kurulum kodu okunamadı, lütfen tamamını kopyalayın.');
+        }
+      });
+
+      document.getElementById('disconnectSyncBtn').addEventListener('click', () => {
+        if (confirm('Bu cihazdaki aile senkronizasyon bağlantısını kesmek istiyor musunuz? (Yerel kayıtlar silinmez.)')) {
+          saveSyncConfig({ repo: DEFAULT_SYNC_REPO, branch: DEFAULT_SYNC_BRANCH, path: DEFAULT_SYNC_PATH, token: '', deviceLabel: '' });
+          syncRuntime.status = 'disconnected';
+          syncRuntime.lastError = '';
+          renderSyncStatus();
+          renderSyncPanel();
+          showToast('Senkronizasyon bağlantısı kesildi.');
+        }
+      });
 
       document.getElementById('pasteClipboardBtn').addEventListener('click', async () => {
         if (navigator.clipboard && navigator.clipboard.readText) {
@@ -2957,11 +3485,12 @@
         const note = document.getElementById('hwNote').value.trim();
 
         if (!title) return;
+        const tsNow = nowISO();
 
         if (editId) {
           const hw = state.homeworks.find(h => h.id === editId);
           if (hw) {
-            Object.assign(hw, { studentId, title, subject, resource, dueDate, status, note });
+            Object.assign(hw, { studentId, title, subject, resource, dueDate, status, note, updatedAt: tsNow });
           }
           showToast('Ödev güncellendi.');
         } else {
@@ -2975,7 +3504,8 @@
             dueDate,
             status,
             note,
-            createdAt: new Date().toISOString()
+            createdAt: tsNow,
+            updatedAt: tsNow
           });
           showToast('Yeni ödev eklendi.');
         }
@@ -2990,7 +3520,7 @@
         const name = document.getElementById('newStudentName').value.trim();
         const grade = document.getElementById('newStudentGrade').value.trim();
         if (!name) return;
-        const stu = { id: uid('stu'), name, grade };
+        const stu = { id: uid('stu'), name, grade, updatedAt: nowISO() };
         state.students.push(stu);
         state.activeStudentId = stu.id;
         document.getElementById('newStudentName').value = '';
@@ -3024,10 +3554,7 @@
             if (!data || !Array.isArray(data.students) || !Array.isArray(data.homeworks)) {
               throw new Error('Geçersiz format');
             }
-            if (!data.students.some(s => s.id === data.activeStudentId)) {
-              data.activeStudentId = data.students[0]?.id || '';
-            }
-            state = data;
+            state = normalizeStateShape(data);
             saveState();
             renderStudentsManager();
             render();
@@ -3042,7 +3569,14 @@
 
       document.getElementById('clearAllDataBtn').addEventListener('click', () => {
         if (confirm('Tüm ödevler, ders notları ve uyarılar silinip Y, M, Z profilleri temizlenecek. Emin misiniz?')) {
+          const tsNow = nowISO();
+          const deleted = { ...(state.deletedIds || {}) };
+          state.lessons.forEach(x => { deleted[x.id] = tsNow; });
+          state.homeworks.forEach(x => { deleted[x.id] = tsNow; });
+          state.alerts.forEach(x => { deleted[x.id] = tsNow; });
+          state.students.filter(s => !DEFAULT_STUDENTS.some(d => d.id === s.id)).forEach(s => { deleted[s.id] = tsNow; });
           state = createInitialData();
+          state.deletedIds = deleted;
           saveState();
           renderStudentsManager();
           render();
@@ -3057,8 +3591,35 @@
         }
       });
 
+      // Auto-sync on foreground return, reconnect, and every 60s
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && syncCfg.token) {
+          const lastMs = syncRuntime.lastSyncAt ? Date.parse(syncRuntime.lastSyncAt) : 0;
+          if (Date.now() - lastMs > 12000) {
+            syncWithCloud({ push: syncRuntime.pendingPush, silent: true });
+          }
+        }
+      });
+
+      window.addEventListener('online', () => {
+        if (syncCfg.token) {
+          syncWithCloud({ push: syncRuntime.pendingPush, silent: true });
+        }
+      });
+
+      setInterval(() => {
+        if (document.visibilityState === 'visible' && syncCfg.token && !syncRuntime.inFlight) {
+          syncWithCloud({ push: syncRuntime.pendingPush, silent: true });
+        }
+      }, 60000);
+
       initTheme();
       render();
+      renderSyncStatus();
+
+      if (syncCfg.token) {
+        syncWithCloud({ push: false, silent: true });
+      }
 
       if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
         window.addEventListener('load', () => {
