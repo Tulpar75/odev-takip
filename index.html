@@ -923,6 +923,100 @@
       .filter-inputs { width: 100%; justify-content: stretch; }
       .filter-inputs > * { flex: 1; }
     }
+
+    /* Student Switcher Bar */
+    .student-bar {
+      background: var(--surface-subtle);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 16px;
+    }
+    .student-bar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .student-bar-inner::-webkit-scrollbar { display: none; }
+    .student-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 13px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .student-chip:hover {
+      border-color: var(--primary);
+    }
+    .student-chip.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      box-shadow: var(--shadow-sm);
+    }
+    .student-avatar {
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--primary-soft);
+      color: var(--primary-text);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .student-chip.active .student-avatar {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .student-chip-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      line-height: 1.15;
+    }
+    .student-chip-grade {
+      font-size: 11px;
+      font-weight: 600;
+      opacity: 0.78;
+    }
+    .student-chip-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+    }
+    .student-chip.active .student-chip-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: #fff;
+    }
+    .student-chip-alert {
+      width: 8px;
+      height: 8px;
+      border-radius: 99px;
+      background: var(--danger);
+      flex-shrink: 0;
+    }
+    .student-chip.active .student-chip-alert {
+      background: #FFD166;
+    }
+    @media (max-width: 640px) {
+      .student-bar { padding: 8px 12px; }
+      .student-chip { flex: 1; justify-content: center; padding: 7px 8px; gap: 7px; }
+    }
   </style>
 </head>
 <body>
@@ -936,16 +1030,11 @@
           </div>
           <div>
             <h1 class="brand-title">Ödev Takip</h1>
-            <span class="brand-sub">Öğretmen Mesajları & Öğrenci Takibi</span>
+            <span class="brand-sub" id="activeStudentSubtitle">Öğrenci Takibi</span>
           </div>
         </div>
 
         <div class="topbar-controls">
-          <div class="student-select-wrap">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted);flex-shrink:0"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <select id="studentSelect" class="student-select" aria-label="Öğrenci seç"></select>
-          </div>
-
           <button id="openParseBtn" class="btn btn-primary" type="button">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
             <span>Mesaj Yapıştır</span>
@@ -956,7 +1045,7 @@
             <span class="btn-label-hide-sm">Ödev Ekle</span>
           </button>
 
-          <button id="copySummaryBtn" class="btn btn-icon" type="button" title="WhatsApp ödev özetini kopyala">
+          <button id="copySummaryBtn" class="btn btn-icon" type="button" title="Seçili öğrencinin WhatsApp ödev özetini kopyala">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
           </button>
 
@@ -966,6 +1055,11 @@
         </div>
       </div>
     </header>
+
+    <!-- Student Profile Switcher -->
+    <section class="student-bar" aria-label="Öğrenci seçimi">
+      <div class="student-bar-inner" id="studentBar"></div>
+    </section>
 
     <!-- Desktop Navigation -->
     <nav class="nav-bar" aria-label="Ana menü">
@@ -1022,11 +1116,10 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
             <label for="rawMessageInput">Öğretmenden gelen mesajı yapıştırın</label>
             <div style="display:flex;gap:6px">
-              <button id="pasteClipboardBtn" class="btn btn-sm" type="button">Panodan Yapıştır</button>
-              <button id="fillSampleBtn" class="btn btn-sm btn-soft" type="button">Örnek Mesajı Doldur</button>
+              <button id="pasteClipboardBtn" class="btn btn-sm btn-soft" type="button">Panodan Yapıştır</button>
             </div>
           </div>
-          <textarea id="rawMessageInput" class="textarea" rows="7" placeholder="Ders branşı: MATEMATİK&#10;Sınıf Seviyesi: 8&#10;İşlenen konu: ...&#10;📚 Ödev: Öğrencimizin 19 Aralık Cumartesi gününe kadar..."></textarea>
+          <textarea id="rawMessageInput" class="textarea" rows="7" placeholder="WhatsApp'tan kopyaladığınız öğretmen mesajını buraya yapıştırın..."></textarea>
         </div>
 
         <div id="parsePreviewContainer"></div>
@@ -1170,29 +1263,15 @@
     (function () {
       'use strict';
 
-      const STORAGE_KEY = 'odev_takip_app_v1';
+      const STORAGE_KEY = 'odev_takip_app_v2';
+      const LEGACY_STORAGE_KEY = 'odev_takip_app_v1';
       const THEME_KEY = 'odev_takip_theme';
 
-      const SAMPLE_MESSAGE = `Ders branşı: MATEMATİK
-
-Sınıf Seviyesi: 8
-
-İşlenen konu : Çarpanlara Ayırma
-
-✏️ Açıklama: Bugünkü dersimizde çarpanlara ayırma konusuna devam ettik, özdeşliklerden yararlanarak çarpanlara ayırdık, sorularını çözdük.
-
-📌Öğrencimizin bugün yapılan ödev kontrolünde fenomen kitabını getirmedi. Newton cebirsel ifadelerden 2 testi eksiktir. Ancak geçen hafta ayrıyetten kareköklü ifadelerden verdiğim ödevleri yapmıştır.
-
-📚 Ödev : Öğrencimizin 19 Aralık Cumartesi gününe kadar tamamlaması gereken ödevidir :
-
-• Newton kitabı Özdeşlikler
-• Ankara kitabı Veri Analizi
-• 27.fasikül
-
-📚 Ödev : Öğrencimizin 26 Aralık Cumartesi gününe kadar tamamlaması gereken ödevidir :
-
-• Fenomen B Kitabı Üslü İfadeler
-• 28.fasikül`;
+      const DEFAULT_STUDENTS = [
+        { id: 'stu_y', name: 'Y', grade: 'Anaokulu' },
+        { id: 'stu_m', name: 'M', grade: '5. Sınıf' },
+        { id: 'stu_z', name: 'Z', grade: '8. Sınıf' }
+      ];
 
       const MONTHS_TR = [
         'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
@@ -1568,57 +1647,19 @@ Sınıf Seviyesi: 8
       }
 
       function createInitialData() {
-        const studentId = 'stu_default';
-        const parsed = parseTeacherMessage(SAMPLE_MESSAGE, new Date());
-        const lessonId = 'les_sample_1';
-
         return {
-          isSampleData: true,
-          students: [
-            { id: studentId, name: '8. Sınıf Öğrencisi', grade: '8. Sınıf' }
-          ],
-          activeStudentId: studentId,
-          lessons: [
-            {
-              id: lessonId,
-              studentId,
-              date: parsed.lessonDate,
-              subject: parsed.subject,
-              grade: parsed.grade,
-              topic: parsed.topic,
-              description: parsed.description,
-              checkNote: parsed.checkNote,
-              rawText: parsed.rawText,
-              createdAt: new Date().toISOString()
-            }
-          ],
-          homeworks: parsed.homeworks.map((h, idx) => ({
-            id: 'hw_sample_' + (idx + 1),
-            studentId,
-            lessonId,
-            subject: parsed.subject,
-            title: h.title,
-            resource: h.resource,
-            dueDate: h.dueDate,
-            status: 'todo',
-            note: '',
-            createdAt: new Date().toISOString()
-          })),
-          alerts: parsed.alerts.map((a, idx) => ({
-            id: 'alt_sample_' + (idx + 1),
-            studentId,
-            lessonId,
-            subject: parsed.subject,
-            date: parsed.lessonDate,
-            text: a.text,
-            category: a.category,
-            resolved: false
-          }))
+          students: DEFAULT_STUDENTS.map(s => ({ ...s })),
+          activeStudentId: DEFAULT_STUDENTS[0].id,
+          lessons: [],
+          homeworks: [],
+          alerts: []
         };
       }
 
       function loadState() {
         try {
+          // Eski örnek verileri içeren önceki sürüm depolamasını temizle
+          localStorage.removeItem(LEGACY_STORAGE_KEY);
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return createInitialData();
           const data = JSON.parse(raw);
@@ -1628,6 +1669,9 @@ Sınıf Seviyesi: 8
           data.lessons = data.lessons || [];
           data.homeworks = data.homeworks || [];
           data.alerts = data.alerts || [];
+          if (!data.students.some(s => s.id === data.activeStudentId)) {
+            data.activeStudentId = data.students[0].id;
+          }
           return data;
         } catch (e) {
           return createInitialData();
@@ -1685,33 +1729,93 @@ Sınıf Seviyesi: 8
         toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
       }
 
-      // Student Helpers
+      // Student Helpers (strictly isolated per active student)
       function getStudentById(id) {
         return state.students.find(s => s.id === id);
       }
+      function getActiveStudent() {
+        return getStudentById(state.activeStudentId) || state.students[0];
+      }
       function filterByActiveStudent(list) {
-        if (state.activeStudentId === 'all') return list;
-        return list.filter(item => item.studentId === state.activeStudentId);
+        const active = getActiveStudent();
+        if (!active) return [];
+        return list.filter(item => item.studentId === active.id);
       }
       function getDefaultTargetStudentId() {
-        if (state.activeStudentId !== 'all' && getStudentById(state.activeStudentId)) {
-          return state.activeStudentId;
+        const active = getActiveStudent();
+        return active ? active.id : (state.students[0]?.id || '');
+      }
+      function selectStudent(studentId) {
+        if (!getStudentById(studentId)) return;
+        state.activeStudentId = studentId;
+        ui.subjectFilter = 'all';
+        ui.resourceFilter = 'all';
+        ui.lessonSubjectFilter = 'all';
+        ui.search = '';
+        saveState();
+        render();
+      }
+      function matchStudentFromGrade(gradeText) {
+        const n = normalizeTR(gradeText || '');
+        if (!n) return getDefaultTargetStudentId();
+        for (const s of state.students) {
+          const sg = normalizeTR(s.grade || '');
+          if (!sg) continue;
+          if (n.includes('anaokul') && sg.includes('anaokul')) return s.id;
+          const mNum = n.match(/\b(\d{1,2})\b/);
+          const sNum = sg.match(/\b(\d{1,2})\b/);
+          if (mNum && sNum && mNum[1] === sNum[1]) return s.id;
         }
-        return state.students[0]?.id || '';
+        return getDefaultTargetStudentId();
+      }
+      function getSubjectsForStudent(student) {
+        const g = normalizeTR(student?.grade || '');
+        if (g.includes('anaokul')) {
+          return ['Etkinlik', 'Okuma-Yazmaya Hazırlık', 'Sanat / Boyama', 'Oyun / Beceri', 'İngilizce', 'Müzik', 'Genel'];
+        }
+        if (g.includes('5')) {
+          return ['Matematik', 'Fen Bilimleri', 'Türkçe', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü', 'Genel'];
+        }
+        return ['Matematik', 'Fen Bilimleri', 'Türkçe', 'T.C. İnkılap Tarihi', 'İngilizce', 'Din Kültürü', 'Sosyal Bilgiler', 'Genel'];
       }
 
-      // Render Student Select & Badges
+      // Render Student Switcher Bar & Badges
       function renderChrome() {
-        const sel = document.getElementById('studentSelect');
-        const options = [];
-        if (state.students.length > 1) {
-          options.push(`<option value="all"${state.activeStudentId === 'all' ? ' selected' : ''}>Tüm Öğrenciler (${state.students.length})</option>`);
+        const active = getActiveStudent();
+        if (active && state.activeStudentId !== active.id) {
+          state.activeStudentId = active.id;
         }
-        for (const s of state.students) {
-          const label = s.grade ? `${s.name} (${s.grade})` : s.name;
-          options.push(`<option value="${escapeHtml(s.id)}"${state.activeStudentId === s.id ? ' selected' : ''}>${escapeHtml(label)}</option>`);
+
+        const subEl = document.getElementById('activeStudentSubtitle');
+        if (subEl && active) {
+          subEl.textContent = `${active.name} · ${active.grade || 'Öğrenci'}`;
         }
-        sel.innerHTML = options.join('');
+
+        const bar = document.getElementById('studentBar');
+        if (bar) {
+          bar.innerHTML = state.students.map((s) => {
+            const isActive = active && s.id === active.id;
+            const openCnt = state.homeworks.filter(h => h.studentId === s.id && h.status !== 'done').length;
+            const alertCnt = state.alerts.filter(a => a.studentId === s.id && !a.resolved).length;
+            const initial = (s.name || '?').trim().charAt(0).toLocaleUpperCase('tr-TR');
+            return `
+              <button
+                type="button"
+                class="student-chip ${isActive ? 'active' : ''}"
+                data-select-student="${escapeHtml(s.id)}"
+                aria-pressed="${isActive ? 'true' : 'false'}"
+              >
+                <span class="student-avatar">${escapeHtml(initial)}</span>
+                <span class="student-chip-meta">
+                  <span>${escapeHtml(s.name)}</span>
+                  <span class="student-chip-grade">${escapeHtml(s.grade || 'Öğrenci')}</span>
+                </span>
+                <span class="student-chip-badge" title="Bekleyen ödev sayısı">${openCnt}</span>
+                ${alertCnt > 0 ? '<span class="student-chip-alert" title="Açık öğretmen uyarısı var"></span>' : ''}
+              </button>
+            `;
+          }).join('');
+        }
 
         const hws = filterByActiveStudent(state.homeworks);
         const openHwCount = hws.filter(h => h.status !== 'done').length;
@@ -1755,6 +1859,7 @@ Sınıf Seviyesi: 8
 
       // 1. HOMEWORKS VIEW
       function renderHomeworksView() {
+        const activeStudent = getActiveStudent();
         const allHws = filterByActiveStudent(state.homeworks);
         const openAlerts = filterByActiveStudent(state.alerts).filter(a => !a.resolved);
         const today = todayISO();
@@ -1791,19 +1896,8 @@ Sınıf Seviyesi: 8
 
         let html = '';
 
-        if (state.isSampleData) {
-          html += `
-            <div class="demo-banner">
-              <div>
-                <strong>Örnek Veri Yüklü:</strong> Paylaştığınız Matematik öğretmen mesajı örnek olarak işlendi. Yeni bir WhatsApp mesajı yapıştırabilir veya örnek veriyi temizleyebilirsiniz.
-              </div>
-              <button class="btn btn-sm" data-action="dismiss-sample" type="button">Örnek Veriyi Temizle</button>
-            </div>
-          `;
-        }
-
         html += `
-          <section class="kpi-grid" aria-label="Özet göstergeler">
+          <section class="kpi-grid" aria-label="${escapeHtml(activeStudent ? activeStudent.name : '')} özet göstergeler">
             <div class="kpi-card">
               <div class="kpi-label">Bekleyen Ödev</div>
               <div class="kpi-value">${pendingCount}</div>
@@ -1867,11 +1961,15 @@ Sınıf Seviyesi: 8
         `;
 
         if (filtered.length === 0) {
+          const stuLabel = activeStudent ? `${activeStudent.name} (${activeStudent.grade})` : 'Öğrenci';
           html += `
             <div class="empty-state">
-              <h3>Gösterilecek ödev bulunamadı</h3>
-              <p>${allHws.length === 0 ? 'WhatsApp öğretmen mesajını yapıştırarak saniyeler içinde ödev listesi oluşturabilirsiniz.' : 'Seçili filtrelere uyan ödev yok.'}</p>
-              <button class="btn btn-primary" data-action="open-parse" type="button">WhatsApp Mesajı Yapıştır</button>
+              <h3>${allHws.length === 0 ? `${escapeHtml(stuLabel)} için henüz ödev yok` : 'Gösterilecek ödev bulunamadı'}</h3>
+              <p>${allHws.length === 0 ? 'WhatsApp öğretmen mesajını yapıştırarak veya elle ekleyerek bu öğrencinin takibine başlayabilirsiniz.' : 'Seçili filtrelere uyan ödev yok.'}</p>
+              <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+                <button class="btn btn-primary" data-action="open-parse" type="button">WhatsApp Mesajı Yapıştır</button>
+                <button class="btn" data-action="add-hw-date" data-date="${todayISO()}" type="button">+ Elle Ödev Ekle</button>
+              </div>
             </div>
           `;
           return html;
@@ -2293,7 +2391,7 @@ Sınıf Seviyesi: 8
       function updateParseFromRaw() {
         const raw = document.getElementById('rawMessageInput').value;
         const parsed = parseTeacherMessage(raw, new Date());
-        ui.draftParse = parsed ? { ...parsed, studentId: getDefaultTargetStudentId() } : null;
+        ui.draftParse = parsed ? { ...parsed, studentId: matchStudentFromGrade(parsed.grade) } : null;
         renderParsePreview();
       }
 
@@ -2324,7 +2422,7 @@ Sınıf Seviyesi: 8
               <div class="field">
                 <label>Öğrenci</label>
                 <select class="select" id="draftStudent">
-                  ${state.students.map(s => `<option value="${escapeHtml(s.id)}"${p.studentId === s.id ? ' selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+                  ${state.students.map(s => `<option value="${escapeHtml(s.id)}"${p.studentId === s.id ? ' selected' : ''}>${escapeHtml(s.grade ? `${s.name} (${s.grade})` : s.name)}</option>`).join('')}
                 </select>
               </div>
               <div class="field">
@@ -2407,7 +2505,6 @@ Sınıf Seviyesi: 8
         const checkNote = (document.getElementById('draftCheckNote')?.value || '').trim();
 
         const lessonId = uid('les');
-        state.isSampleData = false;
 
         state.lessons.unshift({
           id: lessonId,
@@ -2457,27 +2554,39 @@ Sınıf Seviyesi: 8
           addedAlerts++;
         }
 
-        if (state.activeStudentId !== 'all' && state.activeStudentId !== studentId) {
-          state.activeStudentId = studentId;
-        }
+        const targetStu = getStudentById(studentId);
+        state.activeStudentId = studentId;
+        ui.subjectFilter = 'all';
+        ui.resourceFilter = 'all';
+        ui.lessonSubjectFilter = 'all';
+        ui.search = '';
 
         saveState();
         closeModal('parseModal');
         render();
-        showToast(`Kaydedildi: ${addedHw} ödev${addedAlerts ? `, ${addedAlerts} uyarı` : ''} eklendi.`);
+        showToast(`${targetStu ? targetStu.name + ' için ' : ''}${addedHw} ödev${addedAlerts ? `, ${addedAlerts} uyarı` : ''} eklendi.`);
       }
 
       // MANUAL HOMEWORK MODAL
+      function updateHomeworkModalOptionsForStudent(studentId) {
+        const stu = getStudentById(studentId) || getActiveStudent();
+        const subList = document.getElementById('subjectList');
+        if (subList) {
+          subList.innerHTML = getSubjectsForStudent(stu).map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
+        }
+        const resList = document.getElementById('resourceList');
+        if (resList) {
+          const stuRes = Array.from(new Set(state.homeworks.filter(h => h.studentId === stu?.id).map(h => h.resource).filter(Boolean)));
+          resList.innerHTML = stuRes.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
+        }
+      }
+
       function openHomeworkModal(editId, presetDate, presetObj) {
         const form = document.getElementById('homeworkForm');
         form.reset();
 
         const stuSel = document.getElementById('hwStudent');
-        stuSel.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)}</option>`).join('');
-
-        const resList = document.getElementById('resourceList');
-        const allRes = Array.from(new Set(state.homeworks.map(h => h.resource).filter(Boolean)));
-        resList.innerHTML = allRes.map(r => `<option value="${escapeHtml(r)}"></option>`).join('');
+        stuSel.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.grade ? `${s.name} (${s.grade})` : s.name)}</option>`).join('');
 
         if (editId) {
           const hw = state.homeworks.find(h => h.id === editId);
@@ -2485,6 +2594,7 @@ Sınıf Seviyesi: 8
           document.getElementById('hwModalTitle').textContent = 'Ödevi Düzenle';
           document.getElementById('hwEditId').value = hw.id;
           stuSel.value = hw.studentId;
+          updateHomeworkModalOptionsForStudent(hw.studentId);
           document.getElementById('hwTitle').value = hw.title;
           document.getElementById('hwSubject').value = hw.subject;
           document.getElementById('hwResource').value = hw.resource || '';
@@ -2492,11 +2602,15 @@ Sınıf Seviyesi: 8
           document.getElementById('hwStatus').value = hw.status || 'todo';
           document.getElementById('hwNote').value = hw.note || '';
         } else {
+          const targetId = presetObj?.studentId || getDefaultTargetStudentId();
+          const targetStu = getStudentById(targetId) || getActiveStudent();
+          const defaultSub = getSubjectsForStudent(targetStu)[0] || 'Matematik';
           document.getElementById('hwModalTitle').textContent = 'Yeni Ödev Ekle';
           document.getElementById('hwEditId').value = '';
-          stuSel.value = presetObj?.studentId || getDefaultTargetStudentId();
+          stuSel.value = targetId;
+          updateHomeworkModalOptionsForStudent(targetId);
           document.getElementById('hwTitle').value = presetObj?.title || '';
-          document.getElementById('hwSubject').value = presetObj?.subject || 'Matematik';
+          document.getElementById('hwSubject').value = presetObj?.subject || defaultSub;
           document.getElementById('hwResource').value = presetObj?.resource || '';
           const nextWeek = new Date();
           nextWeek.setDate(nextWeek.getDate() + 7);
@@ -2512,12 +2626,12 @@ Sınıf Seviyesi: 8
       // SETTINGS MODAL
       function renderStudentsManager() {
         const list = document.getElementById('studentsManagerList');
-        list.innerHTML = state.students.map(s => {
+        list.innerHTML = state.students.map((s, idx) => {
           const cnt = state.homeworks.filter(h => h.studentId === s.id && h.status !== 'done').length;
           return `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-subtle)">
               <div style="flex:1;min-width:0">
-                <div style="font-weight:700;font-size:14px">${escapeHtml(s.name)}</div>
+                <div style="font-weight:700;font-size:14px">${idx + 1}. ${escapeHtml(s.name)}</div>
                 <div style="font-size:12px;color:var(--text-muted)">${escapeHtml(s.grade || 'Sınıf belirtilmemiş')} · ${cnt} bekleyen ödev</div>
               </div>
               <div style="display:flex;gap:4px">
@@ -2540,12 +2654,11 @@ Sınıf Seviyesi: 8
 
       // WHATSAPP SUMMARY COPY
       function copyWhatsAppSummary() {
+        const active = getActiveStudent();
         const hws = filterByActiveStudent(state.homeworks).filter(h => h.status !== 'done')
           .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
         const alerts = filterByActiveStudent(state.alerts).filter(a => !a.resolved);
-        const stuName = state.activeStudentId === 'all'
-          ? 'Tüm Öğrenciler'
-          : (getStudentById(state.activeStudentId)?.name || 'Öğrenci');
+        const stuName = active ? (active.grade ? `${active.name} (${active.grade})` : active.name) : 'Öğrenci';
 
         const lines = [`📋 *${stuName} — Güncel Ödev Özeti*`, ''];
 
@@ -2577,7 +2690,7 @@ Sınıf Seviyesi: 8
         const out = lines.join('\n').trim();
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(out)
-            .then(() => showToast('WhatsApp özeti panoya kopyalandı!'))
+            .then(() => showToast(`${stuName} özeti panoya kopyalandı!`))
             .catch(() => fallbackCopy(out));
         } else {
           fallbackCopy(out);
@@ -2602,6 +2715,12 @@ Sınıf Seviyesi: 8
         }
         if (e.target.classList.contains('modal-backdrop')) {
           e.target.classList.remove('open');
+          return;
+        }
+
+        const stuChip = e.target.closest('[data-select-student]');
+        if (stuChip) {
+          selectStudent(stuChip.getAttribute('data-select-student'));
           return;
         }
 
@@ -2679,14 +2798,6 @@ Sınıf Seviyesi: 8
 
         if (action === 'open-parse') {
           openParseModal();
-        } else if (action === 'dismiss-sample') {
-          state.isSampleData = false;
-          state.lessons = [];
-          state.homeworks = [];
-          state.alerts = [];
-          saveState();
-          render();
-          showToast('Örnek veriler temizlendi.');
         } else if (action === 'toggle-hw') {
           const hw = state.homeworks.find(h => h.id === id);
           if (hw) {
@@ -2774,10 +2885,8 @@ Sınıf Seviyesi: 8
       });
 
       document.addEventListener('change', (e) => {
-        if (e.target.id === 'studentSelect') {
-          state.activeStudentId = e.target.value;
-          saveState();
-          render();
+        if (e.target.id === 'hwStudent') {
+          updateHomeworkModalOptionsForStudent(e.target.value);
         } else if (e.target.id === 'subjectFilterSelect') {
           ui.subjectFilter = e.target.value;
           render();
@@ -2817,11 +2926,6 @@ Sınıf Seviyesi: 8
       document.getElementById('copySummaryBtn').addEventListener('click', copyWhatsAppSummary);
       document.getElementById('saveParsedBtn').addEventListener('click', saveDraftParse);
 
-      document.getElementById('fillSampleBtn').addEventListener('click', () => {
-        document.getElementById('rawMessageInput').value = SAMPLE_MESSAGE;
-        updateParseFromRaw();
-      });
-
       document.getElementById('pasteClipboardBtn').addEventListener('click', async () => {
         if (navigator.clipboard && navigator.clipboard.readText) {
           try {
@@ -2853,7 +2957,6 @@ Sınıf Seviyesi: 8
         const note = document.getElementById('hwNote').value.trim();
 
         if (!title) return;
-        state.isSampleData = false;
 
         if (editId) {
           const hw = state.homeworks.find(h => h.id === editId);
@@ -2876,6 +2979,7 @@ Sınıf Seviyesi: 8
           });
           showToast('Yeni ödev eklendi.');
         }
+        state.activeStudentId = studentId;
         saveState();
         closeModal('homeworkModal');
         render();
@@ -2920,6 +3024,9 @@ Sınıf Seviyesi: 8
             if (!data || !Array.isArray(data.students) || !Array.isArray(data.homeworks)) {
               throw new Error('Geçersiz format');
             }
+            if (!data.students.some(s => s.id === data.activeStudentId)) {
+              data.activeStudentId = data.students[0]?.id || '';
+            }
             state = data;
             saveState();
             renderStudentsManager();
@@ -2934,11 +3041,8 @@ Sınıf Seviyesi: 8
       });
 
       document.getElementById('clearAllDataBtn').addEventListener('click', () => {
-        if (confirm('Tüm ödevler, ders notları ve uyarılar silinecek. Emin misiniz?')) {
-          state.isSampleData = false;
-          state.lessons = [];
-          state.homeworks = [];
-          state.alerts = [];
+        if (confirm('Tüm ödevler, ders notları ve uyarılar silinip Y, M, Z profilleri temizlenecek. Emin misiniz?')) {
+          state = createInitialData();
           saveState();
           renderStudentsManager();
           render();
