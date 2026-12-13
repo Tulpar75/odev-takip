@@ -1179,8 +1179,9 @@
           </div>
           <div class="form-grid-2">
             <div class="field">
-              <label for="hwDueDate">Teslim Tarihi</label>
-              <input id="hwDueDate" class="input" type="date" required />
+              <label for="hwDueDate">Teslim Tarihi <span style="font-weight:500;color:var(--text-faint)">(boşsa ilk ders günü)</span></label>
+              <input id="hwDueDate" class="input" type="date" />
+              <div id="hwDueHint" style="font-size:11.5px;color:var(--primary);min-height:16px"></div>
             </div>
             <div class="field">
               <label for="hwStatus">Durum</label>
@@ -1329,6 +1330,17 @@
         { id: 'stu_z', name: 'Z', grade: '8. Sınıf' }
       ];
 
+      // Haftalık ders programları (1=Pzt, 2=Sal, 3=Çar, 4=Per, 5=Cum)
+      const DEFAULT_SCHEDULES = {
+        stu_m: {
+          1: ['Matematik', 'İngilizce', 'İngilizce', 'Türkçe', 'Müzik', 'Beden Eğitimi', 'Beden Eğitimi'],
+          2: ['Sosyal Bilgiler', 'Matematik', 'Matematik', 'Türkçe', 'Türkçe', 'Fen Bilimleri', 'Fen Bilimleri'],
+          3: ['Bilişim Teknolojileri', 'Bilişim Teknolojileri', '', 'Sosyal Bilgiler', 'Sosyal Bilgiler', '5 AYE', '5 AYE'],
+          4: ['Fen Bilimleri', 'Fen Bilimleri', 'İngilizce', 'Oyun', 'Matematik', 'Matematik', 'Afet Bilinci'],
+          5: ['Rehberlik', 'Görsel Sanatlar', 'Din Kültürü', 'Din Kültürü', 'Türkçe', 'Türkçe', 'Afet Bilinci']
+        }
+      };
+
       const MONTHS_TR = [
         'Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran',
         'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'
@@ -1413,13 +1425,21 @@
         const clean = String(raw || '').trim();
         if (!clean) return 'Genel';
         const n = normalizeTR(clean);
-        if (n.includes('matemat')) return 'Matematik';
+        if (n.includes('matemat') || /^mat\b/.test(n)) return 'Matematik';
         if (n.includes('fen')) return 'Fen Bilimleri';
-        if (n.includes('turkce')) return 'Türkçe';
+        if (n.includes('turkce') || /^tur\b/.test(n)) return 'Türkçe';
         if (n.includes('inkilap')) return 'T.C. İnkılap Tarihi';
-        if (n.includes('ingiliz')) return 'İngilizce';
+        if (n.includes('ingiliz') || /^ing\b/.test(n)) return 'İngilizce';
         if (n.includes('din')) return 'Din Kültürü';
-        if (n.includes('sosyal')) return 'Sosyal Bilgiler';
+        if (n.includes('sosyal') || n.includes('sos bil')) return 'Sosyal Bilgiler';
+        if (n.includes('bilisim') || /^bilg\b/.test(n)) return 'Bilişim Teknolojileri';
+        if (n.includes('beden') || /^bed\b/.test(n)) return 'Beden Eğitimi';
+        if (n.includes('muzik') || /^muz\b/.test(n)) return 'Müzik';
+        if (n.includes('gorsel') || n.includes('resim') || /^res\b/.test(n)) return 'Görsel Sanatlar';
+        if (n.includes('rehber') || /^rehbe/.test(n)) return 'Rehberlik';
+        if (n.includes('afet')) return 'Afet Bilinci';
+        if (n.includes('oyun')) return 'Oyun';
+        if (/\baye\b/.test(n)) return '5 AYE';
         if (n.includes('fizik')) return 'Fizik';
         if (n.includes('kimya')) return 'Kimya';
         if (n.includes('biyol')) return 'Biyoloji';
@@ -1736,7 +1756,9 @@
 
             const inlineAfter = kv ? kv.value : line.replace(/^📚\s*/, '').trim();
             const extracted = extractInlineHomeworks(inlineAfter, currentDueDate || defaultDue, checkNoteLines);
-            for (const item of extracted) homeworks.push(item);
+            for (const item of extracted) {
+              homeworks.push({ ...item, autoDue: !currentDueDate });
+            }
             continue;
           }
 
@@ -1757,7 +1779,8 @@
               homeworks.push({
                 title: normalizedItem,
                 resource: detectResource(normalizedItem),
-                dueDate: currentDueDate || defaultDue
+                dueDate: currentDueDate || defaultDue,
+                autoDue: !currentDueDate
               });
             }
           } else {
@@ -1767,7 +1790,8 @@
                 homeworks.push({
                   title: itemText,
                   resource: detectResource(itemText),
-                  dueDate: currentDueDate || defaultDue
+                  dueDate: currentDueDate || defaultDue,
+                  autoDue: !currentDueDate
                 });
               }
             }
@@ -1789,6 +1813,67 @@
           lessonDate: toISODate(ref),
           rawText: text
         };
+      }
+
+      function cloneDefaultSchedules() {
+        const out = {};
+        for (const [stuId, days] of Object.entries(DEFAULT_SCHEDULES)) {
+          out[stuId] = {};
+          for (const [dayKey, arr] of Object.entries(days)) {
+            out[stuId][dayKey] = arr.slice();
+          }
+        }
+        return out;
+      }
+
+      function getScheduleForStudent(studentId) {
+        if (state && state.schedules && state.schedules[studentId]) {
+          return state.schedules[studentId];
+        }
+        if (DEFAULT_SCHEDULES[studentId]) {
+          return DEFAULT_SCHEDULES[studentId];
+        }
+        return null;
+      }
+
+      function getNextClassDate(studentId, subject, fromDateObj) {
+        const schedule = getScheduleForStudent(studentId);
+        if (!schedule) return null;
+        const targetNorm = normalizeTR(titleCaseSubject(subject));
+        if (!targetNorm || targetNorm === 'genel') return null;
+
+        const matchingDays = new Set();
+        for (const [dayStr, slots] of Object.entries(schedule)) {
+          const dayNum = Number(dayStr);
+          if (!Array.isArray(slots)) continue;
+          for (const slot of slots) {
+            if (!slot) continue;
+            if (normalizeTR(titleCaseSubject(slot)) === targetNorm) {
+              matchingDays.add(dayNum);
+              break;
+            }
+          }
+        }
+        if (matchingDays.size === 0) return null;
+
+        const base = fromDateObj ? new Date(fromDateObj.getFullYear(), fromDateObj.getMonth(), fromDateObj.getDate()) : new Date();
+        for (let offset = 1; offset <= 7; offset++) {
+          const candidate = new Date(base.getFullYear(), base.getMonth(), base.getDate() + offset);
+          if (matchingDays.has(candidate.getDay())) {
+            return toISODate(candidate);
+          }
+        }
+        return null;
+      }
+
+      function resolveDefaultDueDate(studentId, subject, fromDateObj) {
+        const nextClass = getNextClassDate(studentId, subject, fromDateObj);
+        if (nextClass) {
+          return { date: nextClass, fromSchedule: true };
+        }
+        const base = fromDateObj ? new Date(fromDateObj.getFullYear(), fromDateObj.getMonth(), fromDateObj.getDate()) : new Date();
+        base.setDate(base.getDate() + 7);
+        return { date: toISODate(base), fromSchedule: false };
       }
 
       const SYNC_KEY = 'odev_takip_sync_cfg_v1';
@@ -1861,6 +1946,7 @@
           version: 2,
           students: DEFAULT_STUDENTS.map(s => ({ ...s, updatedAt: ts })),
           activeStudentId: DEFAULT_STUDENTS[0].id,
+          schedules: cloneDefaultSchedules(),
           lessons: [],
           homeworks: [],
           alerts: [],
@@ -1875,6 +1961,9 @@
         data.students = Array.isArray(data.students) && data.students.length
           ? data.students.map(s => ({ ...s, updatedAt: s.updatedAt || fallbackTs }))
           : DEFAULT_STUDENTS.map(s => ({ ...s, updatedAt: '2026-01-01T00:00:00.000Z' }));
+        data.schedules = (data.schedules && typeof data.schedules === 'object')
+          ? { ...cloneDefaultSchedules(), ...data.schedules }
+          : cloneDefaultSchedules();
         data.lessons = (data.lessons || []).map(l => ({ ...l, updatedAt: l.updatedAt || l.createdAt || fallbackTs }));
         data.homeworks = (data.homeworks || []).map(h => ({ ...h, updatedAt: h.updatedAt || h.createdAt || fallbackTs }));
         data.alerts = (data.alerts || []).map(a => ({ ...a, updatedAt: a.updatedAt || fallbackTs }));
@@ -1972,10 +2061,17 @@
           ? local.activeStudentId
           : students[0].id;
 
+        const schedules = {
+          ...cloneDefaultSchedules(),
+          ...(remote.schedules || {}),
+          ...(local.schedules || {})
+        };
+
         return {
           version: 2,
           students,
           activeStudentId: activeId,
+          schedules,
           lessons,
           homeworks,
           alerts,
@@ -1988,6 +2084,7 @@
         return JSON.stringify({
           version: 2,
           students: data.students,
+          schedules: data.schedules || cloneDefaultSchedules(),
           lessons: data.lessons,
           homeworks: data.homeworks,
           alerts: data.alerts,
@@ -2297,7 +2394,7 @@
           return ['Etkinlik', 'Okuma-Yazmaya Hazırlık', 'Sanat / Boyama', 'Oyun / Beceri', 'İngilizce', 'Müzik', 'Genel'];
         }
         if (g.includes('5')) {
-          return ['Matematik', 'Fen Bilimleri', 'Türkçe', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü', 'Genel'];
+          return ['Matematik', 'Türkçe', 'Fen Bilimleri', 'Sosyal Bilgiler', 'İngilizce', 'Din Kültürü', 'Bilişim Teknolojileri', 'Müzik', 'Beden Eğitimi', 'Görsel Sanatlar', 'Rehberlik', 'Oyun', '5 AYE', 'Afet Bilinci', 'Genel'];
         }
         return ['Matematik', 'Fen Bilimleri', 'Türkçe', 'T.C. İnkılap Tarihi', 'İngilizce', 'Din Kültürü', 'Sosyal Bilgiler', 'Genel'];
       }
@@ -2693,6 +2790,59 @@
               `}
             </section>
           </div>
+          ${renderWeeklyScheduleCard()}
+        `;
+      }
+
+      function renderWeeklyScheduleCard() {
+        const active = getActiveStudent();
+        if (!active) return '';
+        const schedule = getScheduleForStudent(active.id);
+        if (!schedule) return '';
+
+        const dayOrder = [
+          { num: 1, name: 'Pazartesi' },
+          { num: 2, name: 'Salı' },
+          { num: 3, name: 'Çarşamba' },
+          { num: 4, name: 'Perşembe' },
+          { num: 5, name: 'Cuma' }
+        ];
+        const maxSlots = Math.max(7, ...dayOrder.map(d => (schedule[d.num] || []).length));
+
+        return `
+          <section class="card" style="margin-top:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <div>
+                <h3 style="margin:0;font-size:15px;font-weight:700">🗓️ ${escapeHtml(active.name)} (${escapeHtml(active.grade || '')}) — Haftalık Ders Programı</h3>
+                <div style="font-size:12px;color:var(--text-muted);margin-top:2px">Ödeve tarih yazılmadığında teslim tarihi otomatik olarak o dersin ilk gününe atanır.</div>
+              </div>
+            </div>
+            <div style="overflow-x:auto">
+              <table style="width:100%;border-collapse:collapse;font-size:12.5px;min-width:600px">
+                <thead>
+                  <tr style="background:var(--surface-subtle);color:var(--text-muted)">
+                    <th style="text-align:left;padding:7px 8px;border:1px solid var(--border);width:92px">Gün</th>
+                    ${Array.from({ length: maxSlots }, (_, i) => `<th style="text-align:center;padding:7px 6px;border:1px solid var(--border)">${i + 1}. Ders</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody>
+                  ${dayOrder.map(d => {
+                    const slots = schedule[d.num] || [];
+                    const isTodayDay = new Date().getDay() === d.num;
+                    return `
+                      <tr style="${isTodayDay ? 'background:var(--primary-soft)' : ''}">
+                        <td style="padding:7px 8px;border:1px solid var(--border);font-weight:700;white-space:nowrap">${d.name}</td>
+                        ${Array.from({ length: maxSlots }, (_, i) => {
+                          const val = slots[i] || '';
+                          return `<td style="padding:6px 6px;border:1px solid var(--border);text-align:center;${val ? '' : 'color:var(--text-faint)'}">${val ? escapeHtml(val) : '—'}</td>`;
+                        }).join('')}
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
         `;
       }
 
@@ -2911,10 +3061,30 @@
         setTimeout(() => document.getElementById('rawMessageInput').focus(), 50);
       }
 
+      function applyScheduleDatesToDraft(draft) {
+        if (!draft) return;
+        const fromDate = parseISO(draft.lessonDate) || new Date();
+        const resolved = resolveDefaultDueDate(draft.studentId, draft.subject, fromDate);
+        draft.autoScheduleApplied = false;
+        draft.autoScheduleDate = resolved.fromSchedule ? resolved.date : '';
+        for (const h of draft.homeworks) {
+          if (h.autoDue || !h.dueDate) {
+            h.dueDate = resolved.date;
+            if (resolved.fromSchedule) draft.autoScheduleApplied = true;
+          }
+        }
+      }
+
       function updateParseFromRaw() {
         const raw = document.getElementById('rawMessageInput').value;
         const parsed = parseTeacherMessage(raw, new Date());
-        ui.draftParse = parsed ? { ...parsed, studentId: matchStudentFromGrade(parsed.grade) } : null;
+        if (parsed) {
+          const draft = { ...parsed, studentId: matchStudentFromGrade(parsed.grade) };
+          applyScheduleDatesToDraft(draft);
+          ui.draftParse = draft;
+        } else {
+          ui.draftParse = null;
+        }
         renderParsePreview();
       }
 
@@ -2995,10 +3165,15 @@
             ` : ''}
 
             <div class="field">
-              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
                 <label>📚 Tespit Edilen Ödevler (${p.homeworks.length})</label>
                 <button class="btn btn-sm" id="addDraftHwBtn" type="button">+ Satır Ekle</button>
               </div>
+              ${p.autoScheduleApplied && p.autoScheduleDate ? `
+                <div style="font-size:12px;color:var(--primary-text);background:var(--primary-soft);padding:6px 10px;border-radius:8px">
+                  🗓️ Tarih yazılmadığı için ders programına göre ilk ders günü (<strong>${escapeHtml(formatDateTR(p.autoScheduleDate, true))}</strong>) otomatik seçildi.
+                </div>
+              ` : ''}
               <div style="display:flex;flex-direction:column;gap:7px">
                 ${p.homeworks.length === 0 ? `<div style="font-size:13px;color:var(--text-muted)">Bu mesajda ödev maddesi algılanmadı, isterseniz "+ Satır Ekle" ile ekleyebilirsiniz.</div>` : ''}
                 ${p.homeworks.map((h, idx) => `
@@ -3029,6 +3204,7 @@
 
         const lessonId = uid('les');
         const tsNow = nowISO();
+        const fallbackDue = resolveDefaultDueDate(studentId, subject, parseISO(lessonDate) || new Date()).date;
 
         state.lessons.unshift({
           id: lessonId,
@@ -3055,7 +3231,7 @@
             subject,
             title,
             resource: (h.resource || '').trim() || detectResource(title),
-            dueDate: h.dueDate || todayISO(),
+            dueDate: h.dueDate || fallbackDue,
             status: 'todo',
             note: '',
             createdAt: tsNow,
@@ -3108,11 +3284,32 @@
         }
       }
 
+      function syncManualDueDateFromSchedule(forceUpdate) {
+        const editId = document.getElementById('hwEditId')?.value;
+        const dueEl = document.getElementById('hwDueDate');
+        const hintEl = document.getElementById('hwDueHint');
+        if (!dueEl || !hintEl) return;
+
+        const studentId = document.getElementById('hwStudent')?.value || getDefaultTargetStudentId();
+        const subject = document.getElementById('hwSubject')?.value || '';
+        const resolved = resolveDefaultDueDate(studentId, subject, new Date());
+
+        if (!editId && (forceUpdate || dueEl.dataset.userTouched !== '1')) {
+          dueEl.value = resolved.date;
+        }
+        if (resolved.fromSchedule && (!editId || !dueEl.value)) {
+          hintEl.textContent = `🗓️ Ders programına göre ilk ders: ${formatDateTR(resolved.date, true)}`;
+        } else {
+          hintEl.textContent = '';
+        }
+      }
+
       function openHomeworkModal(editId, presetDate, presetObj) {
         const form = document.getElementById('homeworkForm');
         form.reset();
 
         const stuSel = document.getElementById('hwStudent');
+        const dueEl = document.getElementById('hwDueDate');
         stuSel.innerHTML = state.students.map(s => `<option value="${escapeHtml(s.id)}">${escapeHtml(s.grade ? `${s.name} (${s.grade})` : s.name)}</option>`).join('');
 
         if (editId) {
@@ -3125,23 +3322,31 @@
           document.getElementById('hwTitle').value = hw.title;
           document.getElementById('hwSubject').value = hw.subject;
           document.getElementById('hwResource').value = hw.resource || '';
-          document.getElementById('hwDueDate').value = hw.dueDate || todayISO();
+          dueEl.value = hw.dueDate || '';
+          dueEl.dataset.userTouched = '1';
           document.getElementById('hwStatus').value = hw.status || 'todo';
           document.getElementById('hwNote').value = hw.note || '';
+          syncManualDueDateFromSchedule(false);
         } else {
           const targetId = presetObj?.studentId || getDefaultTargetStudentId();
           const targetStu = getStudentById(targetId) || getActiveStudent();
           const defaultSub = getSubjectsForStudent(targetStu)[0] || 'Matematik';
+          const chosenSub = presetObj?.subject || defaultSub;
           document.getElementById('hwModalTitle').textContent = 'Yeni Ödev Ekle';
           document.getElementById('hwEditId').value = '';
           stuSel.value = targetId;
           updateHomeworkModalOptionsForStudent(targetId);
           document.getElementById('hwTitle').value = presetObj?.title || '';
-          document.getElementById('hwSubject').value = presetObj?.subject || defaultSub;
+          document.getElementById('hwSubject').value = chosenSub;
           document.getElementById('hwResource').value = presetObj?.resource || '';
-          const nextWeek = new Date();
-          nextWeek.setDate(nextWeek.getDate() + 7);
-          document.getElementById('hwDueDate').value = presetDate || toISODate(nextWeek);
+          if (presetDate) {
+            dueEl.value = presetDate;
+            dueEl.dataset.userTouched = '1';
+            syncManualDueDateFromSchedule(false);
+          } else {
+            dueEl.dataset.userTouched = '0';
+            syncManualDueDateFromSchedule(true);
+          }
           document.getElementById('hwStatus').value = 'todo';
           document.getElementById('hwNote').value = presetObj?.note || '';
         }
@@ -3308,13 +3513,15 @@
         }
 
         if (e.target.id === 'addDraftHwBtn' && ui.draftParse) {
-          const d = new Date();
-          d.setDate(d.getDate() + 7);
+          const fromDate = parseISO(ui.draftParse.lessonDate) || new Date();
+          const resolved = resolveDefaultDueDate(ui.draftParse.studentId, ui.draftParse.subject, fromDate);
           ui.draftParse.homeworks.push({
             title: '',
             resource: 'Genel',
-            dueDate: toISODate(d)
+            dueDate: resolved.date,
+            autoDue: true
           });
+          applyScheduleDatesToDraft(ui.draftParse);
           renderParsePreview();
           return;
         }
@@ -3426,6 +3633,20 @@
       document.addEventListener('change', (e) => {
         if (e.target.id === 'hwStudent') {
           updateHomeworkModalOptionsForStudent(e.target.value);
+          syncManualDueDateFromSchedule(false);
+        } else if (e.target.id === 'hwSubject') {
+          syncManualDueDateFromSchedule(false);
+        } else if (e.target.id === 'hwDueDate') {
+          e.target.dataset.userTouched = e.target.value ? '1' : '0';
+          syncManualDueDateFromSchedule(false);
+        } else if (e.target.id === 'draftStudent' && ui.draftParse) {
+          ui.draftParse.studentId = e.target.value;
+          applyScheduleDatesToDraft(ui.draftParse);
+          renderParsePreview();
+        } else if (e.target.id === 'draftDate' && ui.draftParse) {
+          ui.draftParse.lessonDate = e.target.value || todayISO();
+          applyScheduleDatesToDraft(ui.draftParse);
+          renderParsePreview();
         } else if (e.target.id === 'subjectFilterSelect') {
           ui.subjectFilter = e.target.value;
           render();
@@ -3447,6 +3668,17 @@
           render();
           const el = document.getElementById('hwSearchInput');
           if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        } else if (e.target.id === 'hwSubject') {
+          syncManualDueDateFromSchedule(false);
+        } else if (e.target.id === 'draftSubject' && ui.draftParse) {
+          ui.draftParse.subject = e.target.value;
+          applyScheduleDatesToDraft(ui.draftParse);
+          ui.draftParse.homeworks.forEach((h, idx) => {
+            if (h.autoDue) {
+              const inp = document.querySelector(`[data-draft-hw="dueDate"][data-idx="${idx}"]`);
+              if (inp) inp.value = h.dueDate;
+            }
+          });
         } else if (e.target.id === 'rawMessageInput') {
           updateParseFromRaw();
         } else if (e.target.hasAttribute('data-draft-hw') && ui.draftParse) {
@@ -3454,6 +3686,7 @@
           const idx = Number(e.target.getAttribute('data-idx'));
           if (ui.draftParse.homeworks[idx]) {
             ui.draftParse.homeworks[idx][field] = e.target.value;
+            if (field === 'dueDate') ui.draftParse.homeworks[idx].autoDue = !e.target.value;
           }
         }
       });
@@ -3569,7 +3802,8 @@
         const title = document.getElementById('hwTitle').value.trim();
         const subject = titleCaseSubject(document.getElementById('hwSubject').value);
         const resource = document.getElementById('hwResource').value.trim() || detectResource(title);
-        const dueDate = document.getElementById('hwDueDate').value;
+        const rawDueDate = document.getElementById('hwDueDate').value;
+        const dueDate = rawDueDate || resolveDefaultDueDate(studentId, subject, new Date()).date;
         const status = document.getElementById('hwStatus').value;
         const note = document.getElementById('hwNote').value.trim();
 
@@ -3596,7 +3830,7 @@
             createdAt: tsNow,
             updatedAt: tsNow
           });
-          showToast('Yeni ödev eklendi.');
+          showToast(`Yeni ödev eklendi (${formatDateTR(dueDate, true)}).`);
         }
         state.activeStudentId = studentId;
         saveState();
