@@ -1428,12 +1428,23 @@
           .replace(/(^|\s)\S/g, ch => ch.toLocaleUpperCase('tr-TR'));
       }
 
+      function cleanWhatsAppLine(str) {
+        return String(str || '')
+          .replace(/[\u202f\u00a0\u200b\u200c\u200d\ufeff]/g, ' ')
+          .replace(/(^|[\s(])_\s*([^_\n]+?)\s*_(?=[\s.,;:!?)]|$)/g, '$1$2')
+          .replace(/(\S)\s+,/g, '$1,')
+          .replace(/[ \t]{2,}/g, ' ')
+          .trim();
+      }
+
       function detectResource(hwText) {
         const text = String(hwText || '').trim();
         const norm = normalizeTR(text);
 
         if (norm.includes('fasikul')) return 'Fasiküller';
+        if (/\bpsf\b/.test(norm)) return 'PSF';
         if (norm.includes('deneme')) return 'Denemeler';
+        if (norm.includes('calisma kagid') || norm.includes('calisma sayfas')) return 'Çalışma Sayfası';
 
         // Known publisher / book prefix patterns
         const knownPatterns = [
@@ -1489,7 +1500,7 @@
           }
         }
 
-        // 2) "19 Aralık" / "26 ARALIK Cumartesi" / "5 Ocak 2027"
+        // 2) "19 Aralık" / "20 Aralık Pazar" / "5 Ocak 2027"
         const monthRegex = /(\d{1,2})\s+(ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:\s+(\d{4}))?/i;
         const mMatch = nLine.match(monthRegex);
         if (mMatch) {
@@ -1515,38 +1526,63 @@
         return null;
       }
 
-      function extractAlertsFromNote(noteText) {
-        if (!noteText) return [];
-        const clean = noteText.replace(/^[\s📌⚠️❗•\-]+/, '').trim();
-        const sentences = clean
-          .split(/(?<=[.!?])\s+|\n+/)
+      function extractAlertsFromNote(noteText, descText) {
+        const alerts = [];
+        const seen = new Set();
+
+        const pushAlert = (text, category) => {
+          const key = normalizeTR(text);
+          if (!text || seen.has(key)) return;
+          seen.add(key);
+          alerts.push({ text, category, checked: true });
+        };
+
+        if (noteText) {
+          const clean = noteText.replace(/^[\s📌⚠️❗•\-]+/, '').trim();
+          const sentences = clean
+            .split(/(?<=[^\d][.!?])\s+|\n+/)
+            .map(s => s.trim())
+            .filter(Boolean);
+
+          const negativeKeywords = [
+            'getirmedi', 'getirmemis', 'eksik', 'yapmadi', 'yapmamis',
+            'cozmedi', 'cozmemis', 'tamamlamadi', 'tamamlamamis',
+            'unuttu', 'unutmus', 'yetersiz', 'kontrol edilmedi', 'yapilmamis'
+          ];
+          const positiveOverride = ['ancak', 'fakat', 'yapmistir', 'tamamlamistir', 'getirmistir'];
+
+          for (const s of sentences) {
+            const ns = normalizeTR(s);
+            const hasNeg = negativeKeywords.some(k => ns.includes(k));
+            if (!hasNeg) continue;
+            if (positiveOverride.some(k => ns.startsWith(k)) && !ns.includes('eksik') && !ns.includes('getirmedi') && !ns.includes('yapmadi')) {
+              continue;
+            }
+            let formatted = s.replace(/^[Öö][Ğğ]rencimizin\s+(bug[Üü]n\s+)?(yap[Iı]lan\s+)?([Öö]dev\s+kontrol[Üü]nde\s+)?/i, '').trim();
+            if (formatted) {
+              formatted = formatted.charAt(0).toLocaleUpperCase('tr-TR') + formatted.slice(1);
+            } else {
+              formatted = s;
+            }
+            const category = ns.includes('kitab') || ns.includes('getirmedi') || ns.includes('unut') ? 'kitap' : 'eksik';
+            pushAlert(formatted, category);
+          }
+        }
+
+        // Also detect "derse ... getirilecek" reminders in description or note
+        const combined = [descText || '', noteText || ''].join('\n');
+        const allSentences = combined
+          .split(/(?<=[^\d][.!?])\s+|\n+/)
           .map(s => s.trim())
           .filter(Boolean);
-
-        const negativeKeywords = [
-          'getirmedi', 'getirmemis', 'eksik', 'yapmadi', 'yapmamis',
-          'cozmedi', 'cozmemis', 'tamamlamadi', 'tamamlamamis',
-          'unuttu', 'unutmus', 'yetersiz', 'kontrol edilmedi', 'yapilmamis'
-        ];
-        const positiveOverride = ['ancak', 'fakat', 'yapmistir', 'tamamlamistir', 'getirmistir'];
-
-        const alerts = [];
-        for (const s of sentences) {
+        for (const s of allSentences) {
           const ns = normalizeTR(s);
-          const hasNeg = negativeKeywords.some(k => ns.includes(k));
-          if (!hasNeg) continue;
-          if (positiveOverride.some(k => ns.startsWith(k)) && !ns.includes('eksik') && !ns.includes('getirmedi') && !ns.includes('yapmadi')) {
-            continue;
+          if (/(getirilecek|getirmeli|getirmesi gerekir|unutmayalim)/.test(ns)) {
+            const formatted = s.charAt(0).toLocaleUpperCase('tr-TR') + s.slice(1);
+            pushAlert(formatted, 'kitap');
           }
-          let formatted = s.replace(/^[Öö][Ğğ]rencimizin\s+(bug[Üü]n\s+)?(yap[Iı]lan\s+)?([Öö]dev\s+kontrol[Üü]nde\s+)?/i, '').trim();
-          if (formatted) {
-            formatted = formatted.charAt(0).toLocaleUpperCase('tr-TR') + formatted.slice(1);
-          } else {
-            formatted = s;
-          }
-          const category = ns.includes('kitab') || ns.includes('getirmedi') || ns.includes('unut') ? 'kitap' : 'eksik';
-          alerts.push({ text: formatted, category, checked: true });
         }
+
         return alerts;
       }
 
@@ -1557,6 +1593,54 @@
           label: normalizeTR(line.slice(0, idx)).replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim(),
           value: line.slice(idx + 1).trim()
         };
+      }
+
+      function extractInlineHomeworks(rawValue, dueDate, checkNoteLines) {
+        const items = [];
+        let work = String(rawValue || '').trim();
+        if (!work) return items;
+
+        // Move parenthetical notes (e.g. "( Bu ödev özelinde: ... 20 Aralık ... )") into teacher notes
+        work = work.replace(/\(([^()]{15,})\)/g, (_, inner) => {
+          const cleanedInner = cleanWhatsAppLine(inner);
+          if (cleanedInner) checkNoteLines.push(cleanedInner);
+          return ' ';
+        }).replace(/[ \t]{2,}/g, ' ').trim();
+
+        const nWork = normalizeTR(work);
+        // Skip pure intro header lines whose bullets follow on next lines
+        const isPureHeaderIntro =
+          /(tamamlamasi\s+gereken\s+odev|gereken\s+odevidir|kadar\s+yapilacak\s+odev|asagidaki\s+odev)/.test(nWork) ||
+          (/^ogrencimizin\b/.test(nWork) && /(kadar|odevidir|tamamlamasi)/.test(nWork));
+        if (!work || isPureHeaderIntro) return items;
+
+        // Split multi-sentence inline homework without breaking ordinal numbers like "24. Fasikül" or "3. PSF"
+        const parts = work
+          .split(/(?<=[^\d][.!?])\s+/)
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        for (const part of parts) {
+          let cleaned = part
+            .replace(/^(?:ayr[ıi]ca|ek\s+olarak|bunun\s+yan[ıi]nda|ayriyeten)\s+/i, '')
+            .replace(/^(\d+)\.\s*fasik[Üü]l/i, '$1. fasikül')
+            .replace(/\.$/, '')
+            .trim();
+          if (!cleaned) continue;
+          const nPart = normalizeTR(cleaned);
+          // Skip meta/control sentences accidentally placed in the same line
+          if (/(takip\s+edebilirsiniz|uygulamasindan|sistemde\s+olmadigi|mesaj\s+olarak\s+.*gonderilecek)/.test(nPart)) {
+            checkNoteLines.push(cleaned);
+            continue;
+          }
+          cleaned = cleaned.charAt(0).toLocaleUpperCase('tr-TR') + cleaned.slice(1);
+          items.push({
+            title: cleaned,
+            resource: detectResource(cleaned),
+            dueDate
+          });
+        }
+        return items;
       }
 
       function parseTeacherMessage(raw, refDateObj) {
@@ -1582,11 +1666,16 @@
         })();
 
         for (let i = 0; i < lines.length; i++) {
-          const line = lines[i].trim();
+          const line = cleanWhatsAppLine(lines[i]);
           if (!line) continue;
 
           const normLine = normalizeTR(line);
           const kv = splitLabelValue(line);
+
+          // Skip generic greeting/intro lines like "Bugünkü ders içeriğimiz;"
+          if (/^(bugunku\s+ders\s+icerigimiz|ders\s+icerigimiz|merhaba|iyi\s+gunler)[;:.,!]*$/.test(normLine)) {
+            continue;
+          }
 
           // Check explicit metadata headers (Turkish uppercase-safe via normalizeTR)
           if (kv && /^(ders bransi|ders adi|brans|ders)$/.test(kv.label) && kv.value) {
@@ -1606,19 +1695,38 @@
           }
 
           // Description section (✏️ / Açıklama:)
-          if ((kv && kv.label === 'aciklama') || line.startsWith('✏️') || line.startsWith('✏')) {
+          if ((kv && /^(aciklama|ders aciklamasi|ozet)$/.test(kv.label)) || line.startsWith('✏️') || line.startsWith('✏')) {
             section = 'description';
-            const content = (kv && kv.label === 'aciklama')
+            const content = (kv && /^(aciklama|ders aciklamasi|ozet)$/.test(kv.label))
               ? kv.value
               : line.replace(/^[✏️✏\s]+/, '').replace(/^[Aa][Çç][Iı]klama\s*[:\-]?\s*/, '').trim();
             if (content) descriptionLines.push(content);
             continue;
           }
 
-          // Homework block header (📚 / Ödev :)
+          // Teacher check note / control info line (📌 / ⚠️ / "ödev kontrollerini ... takip edebilirsiniz")
+          const isControlInfoSentence =
+            /(odev\s+kontrol|kontrollerini)/.test(normLine) &&
+            /(takip\s+edebilirsiniz|uygulamasindan|sistemden|yapilmistir|getirmedi|eksik)/.test(normLine);
+
+          const isNoteHeader =
+            /^📌/.test(line) ||
+            /^⚠️/.test(line) ||
+            isControlInfoSentence ||
+            (kv && /^(odev kontrol|odev kontrolu|kontrol notu|ogretmen notu|not)$/.test(kv.label));
+
+          if (isNoteHeader) {
+            section = 'checkNote';
+            const cleaned = line.replace(/^[📌⚠️❗\s]+/, '').trim();
+            if (cleaned) checkNoteLines.push(cleaned);
+            continue;
+          }
+
+          // Homework block header (📚 / Ödev: / Verilen Ödev: / Haftalık Ödev:)
+          const isHwLabel = kv && /^(odev|odevler|odevi|verilen odev|verilen odevler|haftalik odev|ev odevi|gunun odevi|yeni odev)$/.test(kv.label);
           const isHwHeader =
             /^📚/.test(line) ||
-            (kv && /^(odev|odevler|odevi)$/.test(kv.label)) ||
+            isHwLabel ||
             (normLine.includes('odev') && /(kadar|tamamlamasi|teslim|gereken|odevidir)/.test(normLine));
 
           if (isHwHeader) {
@@ -1626,28 +1734,9 @@
             const parsedDate = parseTurkishDate(line, ref);
             if (parsedDate) currentDueDate = parsedDate;
 
-            const inlineAfter = kv ? kv.value : '';
-            const nAfter = normalizeTR(inlineAfter);
-            if (inlineAfter && !/(kadar|tamamlamasi|gereken|odevidir)/.test(nAfter) && !parsedDate) {
-              homeworks.push({
-                title: inlineAfter,
-                resource: detectResource(inlineAfter),
-                dueDate: currentDueDate || defaultDue
-              });
-            }
-            continue;
-          }
-
-          // Teacher check note / warning (📌)
-          const isNoteHeader =
-            /^📌/.test(line) ||
-            /^⚠️/.test(line) ||
-            (kv && /^(odev kontrol|odev kontrolu|kontrol notu|ogretmen notu|not)$/.test(kv.label));
-
-          if (isNoteHeader) {
-            section = 'checkNote';
-            const cleaned = line.replace(/^[📌⚠️❗\s]+/, '').trim();
-            if (cleaned) checkNoteLines.push(cleaned);
+            const inlineAfter = kv ? kv.value : line.replace(/^📚\s*/, '').trim();
+            const extracted = extractInlineHomeworks(inlineAfter, currentDueDate || defaultDue, checkNoteLines);
+            for (const item of extracted) homeworks.push(item);
             continue;
           }
 
@@ -1687,7 +1776,7 @@
 
         const description = descriptionLines.join(' ').trim();
         const checkNote = checkNoteLines.join(' ').trim();
-        const alerts = extractAlertsFromNote(checkNote);
+        const alerts = extractAlertsFromNote(checkNote, description);
 
         return {
           subject: subject || 'Matematik',
